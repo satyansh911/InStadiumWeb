@@ -9,6 +9,16 @@ export const dynamic = "force-dynamic";
 
 const stadiumSelect = { select: { id: true, name: true, city: true } } as const;
 
+/** Adds the stand's display name from the venue model to each ticket */
+async function withStandNames<T extends { stadiumId: string; stand: string }>(tickets: T[]) {
+  const names = new Map<string, Map<string, string>>();
+  for (const id of new Set(tickets.map((t) => t.stadiumId))) {
+    const spec = await resolveVenueSpec(id).catch(() => null);
+    names.set(id, new Map((spec?.stands ?? []).map((s) => [s.id, s.name])));
+  }
+  return tickets.map((t) => ({ ...t, standName: names.get(t.stadiumId)?.get(t.stand) ?? t.stand }));
+}
+
 /** The signed-in user's tickets, soonest match first. */
 export async function GET(request: Request) {
   const auth = await requireClerkUser(request);
@@ -20,7 +30,7 @@ export async function GET(request: Request) {
       include: { stadium: stadiumSelect },
       orderBy: [{ matchDate: "asc" }, { createdAt: "desc" }],
     });
-    return NextResponse.json(tickets);
+    return NextResponse.json(await withStandNames(tickets));
   } catch (error) {
     console.error("GET /api/tickets failed:", error);
     return NextResponse.json({ error: "Failed to fetch tickets" }, { status: 500 });
@@ -68,7 +78,8 @@ export async function POST(request: Request) {
       data: { userId: auth.userId, stadiumId, matchTitle, matchDate, stand, level, block, row, seat, source },
       include: { stadium: stadiumSelect },
     });
-    return NextResponse.json(ticket, { status: 201 });
+    const [named] = await withStandNames([ticket]);
+    return NextResponse.json(named, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ error: "This ticket is already in your wallet" }, { status: 409 });

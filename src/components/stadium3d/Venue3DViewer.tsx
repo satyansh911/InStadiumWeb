@@ -666,14 +666,16 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-plum/60 p-6 backdrop-blur-sm" onClick={() => setQr(null)}>
           <div className="w-full max-w-sm rounded-3xl bg-blush p-6 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <p className="font-sans text-[10px] font-bold uppercase tracking-[0.3em] text-rose">Demo ticket</p>
-            <p className="mt-1 text-2xl text-plum">Scan with the InStadium app</p>
+            <p className="mt-1 text-2xl text-plum">Scan to add to your wallet</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={qr} alt="Ticket QR code" className="mx-auto my-4 w-60 rounded-xl" />
             <p className="font-sans text-xs text-plum/70">
               {standName(selected.ref.stand)} · Level {selected.ref.level} · Block {selected.ref.block} · Row {selected.ref.row} · Seat {selected.ref.seat}
             </p>
             {nextMatch && <p className="mt-1 font-sans text-xs text-plum/50">{nextMatch.teams}</p>}
-            <p className="mt-3 font-sans text-[10px] text-plum/40">Adds this seat to your ticket wallet. Not a real match ticket.</p>
+            <p className="mt-3 font-sans text-[10px] text-plum/40">
+              Scan with your phone camera or the InStadium app&apos;s scanner. It opens the app with this seat filled in. Not a real match ticket.
+            </p>
             <button type="button" onClick={() => setQr(null)} className="mt-4 rounded-xl bg-plum px-6 py-2.5 font-sans text-[11px] font-bold uppercase tracking-[0.2em] text-blush">
               Close
             </button>

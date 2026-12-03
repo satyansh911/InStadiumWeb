@@ -482,7 +482,74 @@ SARVAM_MODEL=optional-for-chat
 CLOUDINARY_CLOUD_NAME=optional
 CLOUDINARY_API_KEY=optional
 CLOUDINARY_API_SECRET=optional
+CLERK_ISSUER=required-for-app-sign-in-and-tickets
+CORS_ORIGIN=optional (defaults to *)
 ```
+
+### Database Changes for the 3D Venue Guide
+
+```bash
+npx prisma db push        # adds the Ticket table
+npm run seed:venues       # football, hockey, kabaddi, badminton and tennis venues + players
+```
+
+## 17A) 3D Venue Guide and Shared Backend
+
+Every stadium has an interactive 3D model at `/stadium/<id>/3d`: find a seat, walk to it from the best gate, look out from the seat, check simulated gate queues and find nearby facilities. The same Next.js API now serves both the website and the mobile app (InStadiumApp), so there is one backend for both.
+
+### How a venue is modelled
+
+A venue is a short spec (`src/lib/venue3d/venues.ts`): bowl shape, field size, stands with their angles, tiers, gates and capacity. The generator (`src/lib/venue3d/geometry.ts`) builds everything else:
+
+- The seating bowl is a family of offset superellipses around the field (`n = 2` for round/oval grounds, `n = 6` for rectangular stadiums and indoor arenas).
+- Rows are added tier by tier until each tier holds its share of the official capacity, so the model's seat count is calibrated to the real stadium (within ~0–8%).
+- Seats are placed along each row by arc length and split into blocks with aisles; each seat gets a position and a facing angle.
+- Routes go gate → concourse → tunnel or stairway → aisle → seat, with turn-by-turn text.
+- `src/lib/venue3d/crowd.ts` simulates gate queues (logistic arrival curve, turnstile throughput), and `plan.ts` picks the gate with the lowest walking + queueing time.
+
+13 venues across all six sports have curated specs (stand names, arrangement). Any other stadium gets a generated layout from its sport and capacity. Layouts, gates and facilities are estimates and are labelled as such in the UI; queue times are simulated.
+
+```mermaid
+flowchart LR
+      spec[Venue spec\nstands, tiers, gates, capacity]
+      gen[Generator\nrows calibrated to capacity]
+      layout[Layout\nseats, blocks, aisles]
+      route[Routing\ngate to seat]
+      crowd[Crowd simulation\ngate queues]
+      viewer[3D viewer\nthree.js / react-three-fiber]
+      api[API for the app\nlayout, directions, crowd]
+
+      spec --> gen --> layout
+      layout --> route
+      layout --> crowd
+      layout --> viewer
+      route --> viewer
+      crowd --> viewer
+      route --> api
+      crowd --> api
+      layout --> api
+```
+
+### API Added for the App
+
+| Method | Route | Purpose |
+|---|---|---|
+| GET | `/api/stadiums/:id/layout` | Stands → levels → blocks → seats per row, gates, facilities |
+| GET | `/api/stadiums/:id/directions?stand&level&block&row&seat[&stepFree=1&minutesToStart=45]` | Best gate, walking distance, queue, step-by-step directions |
+| GET | `/api/stadiums/:id/crowd?minutesToStart=45` | Simulated queue at every gate |
+| GET / POST | `/api/tickets` | Signed-in user's ticket wallet (Clerk bearer token) |
+| GET / DELETE | `/api/tickets/:id` | One ticket |
+| POST | `/api/inquiries` | Stadium inquiry form (moved from the old Express backend) |
+
+### Viewer Query Parameters
+
+`/stadium/<id>/3d?stand=north&level=1&block=C&row=12&seat=7&embed=1&autoplay=walk`
+
+- `stand, level, block, row, seat`: open with that seat selected
+- `embed=1`: hide site navigation (used by the app's WebView)
+- `autoplay=walk|seat`: start the guided walk or the seat view straight away
+
+The "Send to InStadium app" button shows a QR code (`instadiumapp://add-ticket?...`) that opens the app's add-ticket screen with the seat filled in.
 
 ## 18) Reserved Space for Deep Technical Documentation
 
