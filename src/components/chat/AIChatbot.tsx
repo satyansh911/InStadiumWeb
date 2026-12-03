@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Send, X, Sparkles, ChevronRight, MapPin, Activity, UserCheck, Trophy } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 type ChatLink = { id: string; label: string; subtitle?: string; route: string };
 type ChatSection = { title: string; items: string[] };
@@ -67,6 +68,7 @@ function LinkCard({ link }: { link: ChatLink }) {
 }
 
 export default function AIChatbot() {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -132,6 +134,9 @@ export default function AIChatbot() {
       setIsLoading(false);
     }
   };
+
+  // The full-screen 3D venue guide has its own controls in that corner
+  if (pathname?.endsWith("/3d")) return null;
 
   return (
     <div className="fixed bottom-6 right-6 z-50 font-montserrat">

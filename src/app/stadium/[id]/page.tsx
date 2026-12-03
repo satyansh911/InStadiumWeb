@@ -12,6 +12,7 @@ import MatchesSection from "@/components/stadium/MatchesSection";
 import PlayersSection from "@/components/stadium/PlayersSection";
 import StadiumTile from "@/components/stadium/StadiumTile";
 import StadiumMapWrapper from "@/components/stadium/StadiumMapWrapper";
+import Explore3DSection from "@/components/stadium/Explore3DSection";
 import { galleryOf, timelineOf, upcomingMatchesOf } from "@/lib/content";
 import { getStadiumsNear } from "@/lib/queries";
 
@@ -62,6 +63,8 @@ export default async function StadiumPage({ params }: { params: Promise<{ id: st
           <p className="text-2xl md:text-3xl font-light text-plum leading-relaxed text-center">{stadium.description}</p>
         </ScrollReveal>
       </section>
+
+      <Explore3DSection stadiumId={stadium.id} stadiumName={stadium.name} />
 
       <GallerySection images={gallery} stadiumName={stadium.name} />
 

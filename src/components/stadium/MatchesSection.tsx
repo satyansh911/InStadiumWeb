@@ -21,6 +21,7 @@ export default function MatchesSection({ matches }: { matches: Match[] }) {
         <h2 className="text-4xl md:text-6xl font-light text-plum">
           Upcoming <span className="italic">Matches</span>
         </h2>
+        <p className="mt-4 font-sans text-xs text-plum/50">Sample fixtures for this demo. Check the official ticketing partner for confirmed schedules.</p>
       </ScrollReveal>
 
       <div className="grid grid-cols-1 gap-12">

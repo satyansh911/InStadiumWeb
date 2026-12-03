@@ -16,6 +16,7 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   visits    Visit[]
+  tickets   Ticket[]
 }
 
 model Visit {
@@ -61,6 +62,7 @@ model Stadium {
   players          Player[]    @relation("PlayerToStadium")
   qrMappings       QRMapping[]
   visits           Visit[]
+  tickets          Ticket[]
 }
 
 model Player {
@@ -91,4 +93,27 @@ model QRMapping {
   qrPayload             String?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
+}
+
+/// A match ticket saved to a user's wallet. The seat fields match the 3D
+/// venue model (stand id, tier level, block letter, row, seat number).
+model Ticket {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stadiumId  String
+  stadium    Stadium   @relation(fields: [stadiumId], references: [id])
+  matchTitle String
+  matchDate  DateTime?
+  stand      String
+  level      Int
+  block      String
+  row        Int
+  seat       Int
+  /// "manual" or "qr"
+  source     String    @default("manual")
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, stadiumId, matchTitle, stand, level, block, row, seat])
+  @@index([userId])
 }
