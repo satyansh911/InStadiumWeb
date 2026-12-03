@@ -1,10 +1,9 @@
 "use client";
 
-import { motion } from "framer-motion";
 import ScrollReveal from "../ScrollReveal";
 
 interface TimelineEvent {
-  year: number;
+  year: number | string;
   event: string;
 }
 
@@ -14,6 +13,7 @@ interface PlayerTimelineProps {
 
 export default function PlayerTimeline({ timeline }: PlayerTimelineProps) {
   const events = Array.isArray(timeline) ? timeline : [];
+  if (events.length === 0) return null;
 
   return (
     <section className="py-32 bg-blush overflow-hidden">
@@ -33,7 +33,7 @@ export default function PlayerTimeline({ timeline }: PlayerTimelineProps) {
                 <div className={`flex flex-col md:flex-row items-center gap-12 ${idx % 2 !== 0 ? 'md:flex-row-reverse' : ''}`}>
                   {/* Content Column */}
                   <div className="w-full md:w-1/2">
-                    <ScrollReveal delay={((idx % 3) + 1) as any}>
+                    <ScrollReveal delay={((idx % 3) + 1) as 1 | 2 | 3}>
                       <div className={`p-10 rounded-[2rem] bg-white border border-rose/5 shadow-xl shadow-plum/5 hover:border-rose/20 transition-all duration-500 ${idx % 2 !== 0 ? 'md:text-left' : 'md:text-right'}`}>
                         <span className="text-4xl font-light text-rose mb-4 block italic">{item.year}</span>
                         <p className="text-plum/70 font-sans text-sm md:text-base leading-relaxed tracking-wide">

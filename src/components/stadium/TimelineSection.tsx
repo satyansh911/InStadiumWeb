@@ -5,42 +5,13 @@ import ScrollReveal from "../ScrollReveal";
 import { Play } from "lucide-react";
 import VideoModal from "./VideoModal";
 import { motion } from "framer-motion";
+import type { TimelineItem } from "@/lib/content";
+import { extractYouTubeId } from "@/lib/youtube";
 
-export default function TimelineSection({ timeline }: { timeline: any[] }) {
+export default function TimelineSection({ timeline }: { timeline: TimelineItem[] }) {
   const [selectedVideo, setSelectedVideo] = useState<{ url: string; title: string } | null>(null);
 
-  const extractYouTubeId = (url?: string) => {
-    if (!url) return null;
-
-    try {
-      const parsedUrl = new URL(url);
-      const host = parsedUrl.hostname.replace(/^www\./, "");
-
-      if (host === "youtu.be") {
-        return parsedUrl.pathname.split("/").filter(Boolean)[0] || null;
-      }
-
-      if (host === "youtube.com" || host === "m.youtube.com") {
-        if (parsedUrl.pathname === "/watch") {
-          return parsedUrl.searchParams.get("v");
-        }
-
-        if (parsedUrl.pathname.startsWith("/shorts/")) {
-          return parsedUrl.pathname.split("/")[2] || null;
-        }
-
-        if (parsedUrl.pathname.startsWith("/embed/")) {
-          return parsedUrl.pathname.split("/")[2] || null;
-        }
-      }
-    } catch {
-      return null;
-    }
-
-    return null;
-  };
-
-  const getTimelineThumbnail = (item: any) => {
+  const getTimelineThumbnail = (item: TimelineItem) => {
     if (item.thumbnail) return item.thumbnail;
     const videoId = extractYouTubeId(item.videoUrl);
     return videoId ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg` : null;
@@ -94,14 +65,14 @@ export default function TimelineSection({ timeline }: { timeline: any[] }) {
                           {item.title || item.event}
                         </h3>
                         <p className="text-plum/60 font-sans text-sm tracking-wide leading-relaxed max-w-md mx-auto md:mx-0">
-                          {item.description || item.event}
+                          {item.title ? item.event : null}
                         </p>
 
                         {item.videoUrl && (
                           <motion.button
                             whileHover={{ scale: 1.05 }}
                             whileTap={{ scale: 0.95 }}
-                            onClick={() => setSelectedVideo({ url: item.videoUrl, title: item.title || item.event })}
+                            onClick={() => setSelectedVideo({ url: item.videoUrl!, title: item.title || item.event })}
                             className="mt-8 flex items-center gap-4 bg-rose text-white px-6 py-3 rounded-full font-sans text-xs tracking-widest uppercase hover:bg-plum transition-all duration-500 shadow-xl shadow-rose/20"
                           >
                             <span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
@@ -125,20 +96,24 @@ export default function TimelineSection({ timeline }: { timeline: any[] }) {
                 
                 <div className="w-full md:w-1/2 px-12 md:px-24">
                   {thumbnailUrl && (
-                    <ScrollReveal delay={0.3 as any}>
-                      <div className="relative aspect-video rounded-3xl overflow-hidden shadow-2xl border border-rose/10 group cursor-pointer"
+                    <ScrollReveal delay={1}>
+                      <div className={`relative aspect-video rounded-3xl overflow-hidden shadow-2xl border border-rose/10 group ${item.videoUrl ? "cursor-pointer" : ""}`}
                            onClick={() => item.videoUrl && setSelectedVideo({ url: item.videoUrl, title: item.title || item.event })}>
-                        <img 
-                          src={thumbnailUrl} 
-                          alt={item.title}
+                        {/* Plain <img> so onError can step down YouTube thumbnail sizes */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={thumbnailUrl}
+                          alt={item.title || item.event}
                           onError={handleThumbnailError}
                           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" 
                         />
-                        <div className="absolute inset-0 bg-plum/40 group-hover:bg-plum/20 transition-colors duration-500 flex items-center justify-center">
-                          <div className="w-16 h-16 rounded-full bg-white/30 backdrop-blur-md flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-500">
-                            <Play size={24} className="text-white ml-1" fill="currentColor" />
+                        {item.videoUrl && (
+                          <div className="absolute inset-0 bg-plum/40 group-hover:bg-plum/20 transition-colors duration-500 flex items-center justify-center">
+                            <div className="w-16 h-16 rounded-full bg-white/30 backdrop-blur-md flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                              <Play size={24} className="text-white ml-1" fill="currentColor" />
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
                     </ScrollReveal>
                   )}

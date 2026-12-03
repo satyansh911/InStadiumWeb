@@ -23,7 +23,7 @@ export default function PlayerStory({ bio }: PlayerStoryProps) {
           className="text-center mb-16"
         >
           <h2 className="text-3xl md:text-5xl font-serif italic text-rose-950 mb-6 underline decoration-rose-200 underline-offset-8">
-            The Legend's Legacy
+            The Legend&apos;s Legacy
           </h2>
           <div className="h-1 w-24 bg-rose-600 mx-auto rounded-full" />
         </motion.div>

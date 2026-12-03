@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { ExternalLink, X } from "lucide-react";
 import { useEffect } from "react";
+import { toEmbedUrl } from "@/lib/youtube";
 
 interface VideoModalProps {
   isOpen: boolean;
@@ -23,13 +24,6 @@ export default function VideoModal({ isOpen, onClose, videoUrl, title }: VideoMo
     };
   }, [isOpen]);
 
-  const getEmbedUrl = (url: string) => {
-    if (url.includes("youtube.com") || url.includes("youtu.be")) {
-      const videoId = url.split("v=")[1] || url.split("/").pop();
-      return `https://www.youtube.com/embed/${videoId}?autoplay=1`;
-    }
-    return url;
-  };
 
   return (
     <AnimatePresence>
@@ -63,6 +57,7 @@ export default function VideoModal({ isOpen, onClose, videoUrl, title }: VideoMo
                 </a>
                 <button
                   onClick={onClose}
+                  aria-label="Close video"
                   className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
                 >
                   <X size={24} />
@@ -71,7 +66,8 @@ export default function VideoModal({ isOpen, onClose, videoUrl, title }: VideoMo
             </div>
 
             <iframe
-              src={getEmbedUrl(videoUrl)}
+              src={toEmbedUrl(videoUrl)}
+              title={title}
               className="w-full h-full border-0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen

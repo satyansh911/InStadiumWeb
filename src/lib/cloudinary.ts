@@ -1,30 +1,38 @@
-/**
- * Get an optimized Cloudinary URL for an image.
- * This is client-safe as it doesn't use the 'cloudinary' server-side SDK.
- */
-export function getOptimizedImageUrl(publicId: string, options: { width?: number; height?: number; crop?: string } = {}) {
-  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-  
-  // Default fallback image if no publicId is provided
-  const FALLBACK_IMAGE = "/images/stadiums/wankhedestadium.jpg";
+/** Generic stadium photo used when a record has no image of its own. */
+export const FALLBACK_IMAGE = "/images/stadium.jpg";
 
-  if (!publicId) return FALLBACK_IMAGE;
-  if (!cloudName) return publicId;
-  
-  // If it's a local path or a full URL
-  if (publicId.startsWith('/') || publicId.startsWith('http')) {
-    return publicId;
+const CLOUDINARY_UPLOAD = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/;
+
+/**
+ * Returns a resized, auto-format Cloudinary URL. Works for full Cloudinary URLs
+ * and bare public IDs; other URLs and local paths are returned unchanged.
+ * Client-safe: no Cloudinary SDK needed.
+ */
+export function getOptimizedImageUrl(
+  source: string | null | undefined,
+  options: { width?: number; height?: number; crop?: string } = {}
+) {
+  if (!source) return FALLBACK_IMAGE;
+
+  const transformations = [
+    options.width && `w_${options.width}`,
+    options.height && `h_${options.height}`,
+    options.crop && `c_${options.crop}`,
+    "f_auto",
+    "q_auto",
+  ]
+    .filter(Boolean)
+    .join(",");
+
+  const match = source.match(CLOUDINARY_UPLOAD);
+  if (match) {
+    return `${match[1]}${transformations}/${match[2]}`;
   }
-  
-  // Construct the transformation string
-  const transformations = [];
-  if (options.width) transformations.push(`w_${options.width}`);
-  if (options.height) transformations.push(`h_${options.height}`);
-  if (options.crop) transformations.push(`c_${options.crop}`);
-  transformations.push('f_auto');
-  transformations.push('q_auto');
-  
-  const transformationString = transformations.length > 0 ? transformations.join(',') + '/' : '';
-  
-  return `https://res.cloudinary.com/${cloudName}/image/upload/${transformationString}${publicId}`;
+
+  if (source.startsWith("/") || source.startsWith("http")) {
+    return source;
+  }
+
+  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  return cloudName ? `https://res.cloudinary.com/${cloudName}/image/upload/${transformations}/${source}` : FALLBACK_IMAGE;
 }

@@ -1,9 +1,20 @@
+import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Image from "next/image";
 import ScrollReveal from "@/components/ScrollReveal";
+import { getSiteStats } from "@/lib/queries";
 
-export default function AboutPage() {
+export const revalidate = 300;
+
+export const metadata: Metadata = {
+  title: "About",
+  description: "The story and the team behind InStadium, a guide to India's iconic sports stadiums.",
+};
+
+export default async function AboutPage() {
+  const stats = await getSiteStats();
+
   return (
     <main className="min-h-screen bg-blush selection:bg-rose selection:text-blush">
       <Navbar />
@@ -22,8 +33,9 @@ export default function AboutPage() {
           <ScrollReveal direction="left" className="relative group overflow-hidden rounded-[2.5rem]">
             <div className="aspect-4/5 relative">
               <Image 
-                src="https://images.unsplash.com/photo-1504450758481-7338eba7524a?q=80" 
-                alt="Elite Stadium Atmosphere"
+                src="https://images.unsplash.com/photo-1504450758481-7338eba7524a?q=80&w=1200&auto=format&fit=crop"
+                alt="Floodlit stadium crowd"
+                sizes="(min-width: 1024px) 50vw, 100vw"
                 fill
                 className="object-cover transition-transform duration-1000 group-hover:scale-110"
               />
@@ -40,27 +52,25 @@ export default function AboutPage() {
             
             <ScrollReveal delay={2} className="space-y-6 text-plum/60 text-lg leading-relaxed">
               <p>
-                We believe a stadium is more than steel and turf; it is a repository of a nation's collective memory. From the hallowed silence before the first ball is bowled to the deafening roar of 100,000 voices in unison, we document the visceral pulse of Indian sports.
+                We believe a stadium is more than steel and turf; it is a repository of a nation&apos;s collective memory. From the hallowed silence before the first ball is bowled to the deafening roar of 100,000 voices in unison, we document the visceral pulse of Indian sports.
               </p>
               <p>
-                Our platform merges architectural appreciation with the raw emotion of the game, providing a luxury portal to the inner sanctums of the world's most iconic sporting arenas.
+                On the web or in the InStadium app, you can explore each venue&apos;s story, scan the QR code at the stadium to open its guide, and ask our assistant anything about the game.
               </p>
             </ScrollReveal>
 
             <ScrollReveal delay={3} className="pt-8">
               <div className="flex gap-16">
-                <div>
-                  <p className="text-4xl font-light text-rose mb-2 italic">14+</p>
-                  <p className="font-sans text-[10px] tracking-widest uppercase text-plum/40">Elite Venues</p>
-                </div>
-                <div>
-                  <p className="text-4xl font-light text-rose mb-2 italic">8</p>
-                  <p className="font-sans text-[10px] tracking-widest uppercase text-plum/40">Core Sports</p>
-                </div>
-                <div>
-                  <p className="text-4xl font-light text-rose mb-2 italic">360°</p>
-                  <p className="font-sans text-[10px] tracking-widest uppercase text-plum/40">Immersive Access</p>
-                </div>
+                {[
+                  { value: stats.stadiums, label: "Stadiums" },
+                  { value: stats.sports, label: "Sports" },
+                  { value: stats.players, label: "Players" },
+                ].map((stat) => (
+                  <div key={stat.label}>
+                    <p className="text-4xl font-light text-rose mb-2 italic">{stat.value}</p>
+                    <p className="font-sans text-[10px] tracking-widest uppercase text-plum/40">{stat.label}</p>
+                  </div>
+                ))}
               </div>
             </ScrollReveal>
           </div>
@@ -73,22 +83,22 @@ export default function AboutPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-16">
             {[
               {
-                title: "Heritage",
-                desc: "Preserving the legacy of every blade of grass and beam of steel through meticulous documentation and storytelling.",
-                num: "01"
+                title: "Discover",
+                desc: "Stadium guides with history, legendary moments, the players who made them famous, upcoming matches and directions.",
+                num: "01",
               },
               {
-                title: "Atmosphere",
-                desc: "Curating the sensory experience—the light, the sound, the tension—that defines the world's most intense rivalries.",
-                num: "02"
+                title: "Learn",
+                desc: "Interactive rulebooks with short video explainers for cricket, football, kabaddi, badminton, tennis and hockey.",
+                num: "02",
               },
               {
-                title: "Access",
-                desc: "Going beyond the boundary. We provide unrivaled digital entry to the inner sanctums where athletes become legends.",
-                num: "03"
-              }
+                title: "Ask",
+                desc: "A bilingual AI assistant, in English and Hindi, that answers questions and links you straight to the right page.",
+                num: "03",
+              },
             ].map((pillar, i) => (
-              <ScrollReveal key={pillar.title} delay={i as 1 | 2 | 3}>
+              <ScrollReveal key={pillar.title} delay={i as 0 | 1 | 2}>
                 <div className="group border-t border-white/10 pt-12">
                   <span className="font-serif italic text-rose/40 text-4xl block mb-8">{pillar.num}</span>
                   <h3 className="text-2xl font-light text-blush mb-6 group-hover:text-rose transition-colors">{pillar.title}</h3>
@@ -145,7 +155,6 @@ export default function AboutPage() {
                       src={member.image}
                       alt={member.name}
                       fill
-                      unoptimized
                       className="object-cover transition-all duration-700 scale-110 group-hover:scale-100"
                     />
                  </a>
@@ -182,7 +191,6 @@ export default function AboutPage() {
               src="/images/team/facultyphoto.jpg"
               alt="Faculty Mentor"
               fill
-              unoptimized
               className="object-cover transition-all duration-700 scale-110 group-hover:scale-100"
             />
           </a>

@@ -1,36 +1,30 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const q = request.nextUrl.searchParams.get('q')?.trim() ?? '';
+
   try {
     const stadiums = await prisma.stadium.findMany({
-      include: {
-        SportToStadium: {
-          include: {
-            Sport: true
+      where: q
+        ? {
+            OR: [
+              { name: { contains: q, mode: 'insensitive' } },
+              { city: { contains: q, mode: 'insensitive' } },
+              { state: { contains: q, mode: 'insensitive' } },
+            ],
           }
-        },
-      },
-      orderBy: {
-        capacity: 'desc',
-      },
+        : undefined,
+      include: { sportsPlayed: true, players: true },
+      orderBy: { capacity: 'desc' },
+      take: q ? 20 : undefined,
     });
-    
+
     return NextResponse.json(stadiums);
-  } catch (error: any) {
-    // Log detailed error for debugging
-    console.error('API Error [Stadiums]:', {
-      message: error.message,
-      code: error.code,
-      meta: error.meta,
-      stack: error.stack
-    });
-    
-    return NextResponse.json({ 
-      error: 'Failed to fetch stadiums',
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined 
-    }, { status: 500 });
+  } catch (error) {
+    console.error('GET /api/stadiums failed:', error);
+    return NextResponse.json({ error: 'Failed to fetch stadiums' }, { status: 500 });
   }
 }

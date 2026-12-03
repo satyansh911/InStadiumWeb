@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Montserrat, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import "./chatbot.css";
+import AIChatbot from "@/components/chat/AIChatbot";
+import { SITE_URL } from "@/lib/site";
 
 const montserrat = Montserrat({
   subsets: ["latin"],
@@ -16,7 +18,7 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://instadium.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "InStadium | Indian Sports Stadium Guide",
     template: "%s | InStadium"
@@ -31,7 +33,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "https://instadium.app",
+    url: SITE_URL,
     siteName: "InStadium",
     title: "InStadium | Interactive Indian Sports Stadium Guide",
     description: "Your smart companion for exploring sports stadiums in India.",
@@ -56,7 +58,6 @@ export const metadata: Metadata = {
   }
 };
 
-import AIChatbot from "@/components/chat/AIChatbot";
 
 export default function RootLayout({
   children,
@@ -64,7 +65,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en-IN">
       <body
         className={`${montserrat.variable} ${playfair.variable} antialiased`}
       >

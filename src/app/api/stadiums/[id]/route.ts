@@ -1,28 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const { prisma } = await import('@/lib/prisma');
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+
   try {
-    const { id } = await params;
     const stadium = await prisma.stadium.findUnique({
       where: { id },
-      include: {
-        SportToStadium: {
-          include: {
-            Sport: true
-          }
-        },
-        PlayerToStadium: {
-          include: {
-            Player: true
-          }
-        },
-      },
+      include: { sportsPlayed: true, players: true },
     });
 
     if (!stadium) {
@@ -31,7 +18,7 @@ export async function GET(
 
     return NextResponse.json(stadium);
   } catch (error) {
-    console.error('API Error:', error);
+    console.error('GET /api/stadiums/[id] failed:', error);
     return NextResponse.json({ error: 'Failed to fetch stadium' }, { status: 500 });
   }
 }

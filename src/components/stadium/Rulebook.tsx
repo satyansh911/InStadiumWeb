@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronRight, Play, Info, Trophy, Youtube } from "lucide-react";
+import { ChevronRight, Play, Info } from "lucide-react";
 import VideoModal from "./VideoModal";
 
 interface RuleSection {
@@ -24,6 +24,8 @@ export default function Rulebook({ sportName, rules, fullVideoGuide }: RulebookP
   const [activeIndex, setActiveIndex] = useState(0);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
 
+  if (rules.length === 0) return null;
+
   return (
     <div className="bg-plum text-blush rounded-3xl overflow-hidden shadow-2xl border border-white/5 h-full">
       <div className="p-8 md:p-12">
@@ -33,7 +35,7 @@ export default function Rulebook({ sportName, rules, fullVideoGuide }: RulebookP
            </div>
            <div>
              <h3 className="text-2xl md:text-3xl font-light tracking-tight italic">
-               The <span className="not-italic font-normal">Official</span> Rulebook
+               The <span className="not-italic font-normal">Rules</span> Explained
              </h3>
              <p className="font-sans text-[10px] tracking-[0.2em] uppercase opacity-40 mt-1">Master the game of {sportName}</p>
            </div>
@@ -97,15 +99,6 @@ export default function Rulebook({ sportName, rules, fullVideoGuide }: RulebookP
                   ))}
                 </div>
                 <div className="mt-auto pt-10 flex items-center gap-8 border-t border-white/10">
-                  <div className="flex flex-col gap-1">
-                    <span className="font-sans text-[9px] tracking-[0.2em] uppercase opacity-40">Skill Level</span>
-                    <div className="flex gap-1">
-                       {[1, 2, 3, 4, 5].map(i => (
-                         <div key={i} className={`w-3 h-1 rounded-full ${i <= (activeIndex + 2) ? "bg-rose" : "bg-white/10"}`} />
-                       ))}
-                    </div>
-                  </div>
-                  
                   {fullVideoGuide && (
                     <div className="ml-auto flex flex-col items-end gap-2">
                       <button 

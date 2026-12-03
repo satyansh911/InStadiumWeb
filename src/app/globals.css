@@ -36,14 +36,6 @@
 .text-plum       { color: #1B1717; }
 .bg-plum         { background-color: #1B1717; }
 
-/* ── Legacy aliases ──────────────────────────────── */
-.text-olive   { color: #810000; }
-.bg-olive     { background-color: #810000; }
-.text-cream   { color: #EEEBDD; }
-.bg-cream     { background-color: #EEEBDD; }
-.text-charcoal { color: #1B1717; }
-.bg-charcoal  { background-color: #1B1717; }
-
 /* ── Decorative pinstripes ───────────────────────── */
 .bg-pinstripe {
   background-image: repeating-linear-gradient(

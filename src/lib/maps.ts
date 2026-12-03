@@ -1,16 +1,5 @@
 /**
- * Leaflet / OpenStreetMap Utility
- * Leaflet with OpenStreetMap is 100% free and open-source.
- */
-
-export const getStadiumCoordinates = async (address: string) => {
-  // Geocoding helper - can use Nominatim (OSM Geocoding API)
-  // Returning Wankhede Stadium coordinates as default
-  return { lat: 18.9389, lng: 72.8258 };
-};
-
-/**
- * OpenStreetMap Tile Configuration
+ * OpenStreetMap tile configuration for Leaflet maps (free and open-source).
  */
 export const OSM_CONFIG = {
   tileUrl: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',

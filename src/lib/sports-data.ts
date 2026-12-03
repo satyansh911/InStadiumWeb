@@ -25,7 +25,8 @@ export interface SportMetadata {
   federationUrl: string;
 }
 
-export const ADDITIONAL_SPORTS_DATA: Record<string, SportMetadata> = {
+/** Curated guide content per sport, keyed by Sport.id. */
+export const SPORT_GUIDES: Record<string, SportMetadata> = {
   cricket: {
     id: "cricket",
     name: "Cricket",
@@ -92,9 +93,14 @@ export const ADDITIONAL_SPORTS_DATA: Record<string, SportMetadata> = {
         videoUrl: "https://res.cloudinary.com/daud2uqqf/video/upload/v1775415695/Offside_Rule_lede0e.mp4"
       },
       { 
-        title: "Fouls & Misconduct", 
-        content: "Regulated by yellow and red cards. Direct or indirect free kicks are awarded for violations.",
+        title: "Fouls & Cards", 
+        content: "Physical contact is regulated. Reckless play or unsporting behavior results in a Yellow Card (warning) or a Red Card (ejection). Professional fouls can lead to direct free kicks or penalties.",
         videoUrl: "https://res.cloudinary.com/daud2uqqf/video/upload/v1775415693/Fouls_iwp0sr.mp4"
+      },
+      { 
+        title: "Corner Kicks", 
+        content: "Awarded when the defending team is the last to touch the ball before it crosses their own goal line (excluding goals). It's a prime opportunity for set-piece specialists to create scoring chances.",
+        videoUrl: "https://res.cloudinary.com/daud2uqqf/video/upload/v1775415696/Corner_Kicks_mxxpx4.mp4"
       },
       { 
         title: "Duration", 

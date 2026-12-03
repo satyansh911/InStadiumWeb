@@ -11,13 +11,12 @@ This README is intentionally architecture-first and flow-first. It provides comp
 - Showcases stadiums, sports, and player narratives through public pages
 - Supports QR-based stadium entry paths and deep-linked experiences
 - Offers discovery, QR, and assistant workflows for content-rich experiences
-- Exposes server routes for data retrieval, chat, and administrative processes
+- Exposes server routes for data retrieval, chat, and visitor inquiries
 
 ### Primary user groups
 
 - Fans and visitors exploring venues and sports
 - Content and editorial contributors
-- Admin users managing platform operations and curated content context
 
 ## 2) System Context Diagram
 
@@ -28,16 +27,14 @@ Use this as the first architecture view before drilling into components.
 ```mermaid
 flowchart TB
       users[Public Users]
-      admin[Admin and Ops Users]
       web[InStadium Web\nNext.js App Router]
       api[App Route APIs]
       db[(Neon Postgres)]
       prisma[Prisma ORM]
       cloud[Cloudinary Media]
-      ai[OpenAI Chat Service]
+      ai[Sarvam AI Chat Service]
 
       users --> web
-      admin --> web
       web --> api
       api --> prisma
       prisma --> db
@@ -54,7 +51,7 @@ It is useful for release planning and ownership mapping.
 ```mermaid
 flowchart LR
       subgraph Presentation Layer
-         pages[Next.js Pages\nPublic + Admin]
+         pages[Next.js Pages\nPublic]
          comps[UI Components\nStadium, Sports, Player, Shared]
       end
 
@@ -67,7 +64,7 @@ flowchart LR
          prisma[Prisma Client]
          neon[(Neon PostgreSQL)]
          sql[Neon SQL Driver]
-         ext[External Services\nOpenAI, Cloudinary, Maps]
+         ext[External Services\nSarvam AI, Cloudinary, Maps]
       end
 
       pages --> comps
@@ -109,7 +106,6 @@ mindmap
          Chat Assistance
          Sport Booking Modal
       Operations
-         Admin Dashboard
          Data Utilities
 ```
 
@@ -171,7 +167,7 @@ It also helps identify process dependencies for reliability planning.
 
 ```mermaid
 flowchart TB
-      U[Visitor/Admin]
+      U[Visitor]
 
       P1((P1 Discover Stadiums and Sports))
       P2((P2 View Detail Pages))
@@ -182,7 +178,7 @@ flowchart TB
       D2[(QR Mapping Records)]
 
       E1[Cloudinary]
-      E2[OpenAI]
+      E2[Sarvam AI]
 
       U --> P1
       U --> P2
@@ -291,7 +287,7 @@ sequenceDiagram
       participant U as User
       participant C as Chat Widget
       participant A as /api/chat
-      participant O as OpenAI
+      participant O as Sarvam AI
 
       U->>C: Ask stadium question
       C->>A: POST message + stadiumName
@@ -308,7 +304,7 @@ sequenceDiagram
 ## 12) State Diagram: User Interaction States
 
 This state model describes major user states during web usage.
-It separates anonymous browsing from admin interaction and utility flows.
+It separates browsing, search, detail and QR flows.
 It is useful for access-control and navigation consistency checks.
 
 ```mermaid
@@ -321,9 +317,6 @@ stateDiagram-v2
       DetailView --> Browsing
       Browsing --> QRFlow
       QRFlow --> DetailView
-      Browsing --> AdminLogin
-      AdminLogin --> AdminDashboard
-      AdminDashboard --> Browsing
       Browsing --> [*]
 ```
 
@@ -387,7 +380,7 @@ flowchart TB
       subgraph Data and Services
          neon[(Neon Postgres)]
          media[Cloudinary]
-         llm[OpenAI]
+         llm[Sarvam AI]
       end
 
       browser --> nextapp
@@ -412,7 +405,7 @@ flowchart TB
    root --> assets["public/images"]
    root --> scripts["scripts"]
 
-   app --> pages["Public and Admin Pages"]
+   app --> pages["Public Pages"]
    app --> api["API route handlers"]
    comp --> stadiumComp["stadium components"]
    comp --> sportsComp["sports components"]
@@ -434,7 +427,7 @@ Detailed contracts and runbooks can be added in the reserved section later.
 - Runtime: React + TypeScript
 - Persistence: Neon PostgreSQL
 - Data Access: Prisma Client and Neon serverless SQL driver
-- Integrations: OpenAI chat, Cloudinary media services
+- Integrations: Sarvam AI chat (English and Hindi), Cloudinary media services
 - UI Additions: `BookingModal` component for sport-level event booking flows
 - Utilities: `geo.ts` library for proximity-based nearby stadium distance calculation
 - Static Assets: Player image set added (`/public/images/players/`) for key cricket, badminton, and tennis athletes
@@ -449,7 +442,7 @@ Detailed contracts and runbooks can be added in the reserved section later.
 ### Security and Access (High Level)
 
 - Public browsing APIs are available for discovery-focused features
-- Admin and debug surfaces are scoped to controlled use and environment conditions
+- The debug route is disabled in production
 - Secret-driven integrations (database and AI/media keys) are environment-configured
 
 ### Reliability and Operations (High Level)
@@ -483,7 +476,9 @@ npm run start
 
 ```env
 DATABASE_URL=postgres://.../neondb?sslmode=require
-OPENAI_API_KEY=optional-for-chat
+SARVAM_API_KEY=optional-for-chat
+SARVAM_CHAT_URL=optional-for-chat
+SARVAM_MODEL=optional-for-chat
 CLOUDINARY_CLOUD_NAME=optional
 CLOUDINARY_API_KEY=optional
 CLOUDINARY_API_SECRET=optional

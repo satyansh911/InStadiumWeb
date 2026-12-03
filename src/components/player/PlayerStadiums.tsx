@@ -10,7 +10,7 @@ interface Stadium {
   id: string;
   name: string;
   city: string;
-  image: string;
+  image: string | null;
 }
 
 interface PlayerStadiumsProps {
@@ -29,7 +29,7 @@ export default function PlayerStadiums({ stadiums, playerName }: PlayerStadiumsP
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {stadiums.map((stadium, idx) => (
-            <ScrollReveal key={stadium.id} delay={((idx % 3) + 1) as any}>
+            <ScrollReveal key={stadium.id} delay={((idx % 3) + 1) as 1 | 2 | 3}>
               <Link href={`/stadium/${stadium.id}`} className="group block">
                 <div className="relative aspect-[16/10] rounded-3xl overflow-hidden mb-6 shadow-lg group-hover:shadow-2xl transition-all duration-500">
                   <Image

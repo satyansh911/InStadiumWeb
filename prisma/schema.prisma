@@ -7,110 +7,88 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Player {
-  id              String            @id
-  name            String
-  sportId         String
-  country         String
-  image           String?
-  achievements    Json?
-  bio             String?
-  careerTimeline  Json?
-  stats           Json?
-  updatedAt       DateTime?         @db.Timestamp(6)
-  Sport           Sport             @relation(fields: [sportId], references: [id])
-  PlayerToStadium PlayerToStadium[]
+model User {
+  id        String   @id @default(cuid())
+  clerkId   String   @unique
+  email     String?
+  name      String?
+  imageUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  visits    Visit[]
 }
 
-model QRMapping {
-  id                    String   @id
-  qrCode                String   @unique
-  stadiumId             String
-  locationInsideStadium String?
-  createdAt             DateTime @default(now())
-  appDeepLink           String?
-  qrImageData           String?
-  qrImageUrl            String?
-  qrPayload             String?
-  scanUrl               String?
-  updatedAt             DateTime
-  Stadium               Stadium  @relation(fields: [stadiumId], references: [id])
+model Visit {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  stadiumId String
+  stadium   Stadium  @relation(fields: [stadiumId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([stadiumId])
 }
 
 model Sport {
-  id             String           @id
+  id             String    @id @default(cuid())
   name           String
   description    String
   icon           String?
   rulebookVideos Json?
-  Player         Player[]
-  SportToStadium SportToStadium[]
+  stadiums       Stadium[] @relation("SportToStadium")
+  players        Player[]
 }
 
 model Stadium {
-  id               String            @id
+  id               String      @id @default(cuid())
   name             String
   city             String
   state            String
-  country          String            @default("India")
+  country          String      @default("India")
   capacity         Int
   builtYear        Int
   description      String
   latitude         Float?
   longitude        Float?
+  sportsPlayed     Sport[]     @relation("SportToStadium")
   galleryImages    Json?
   historyTimeline  Json?
   legendaryMoments Json?
   tournaments      Json?
   upcomingMatches  Json?
   nearbyPlaces     Json?
-  QRMapping        QRMapping[]
-  Visit            Visit[]
-  PlayerToStadium  PlayerToStadium[]
-  SportToStadium   SportToStadium[]
+  players          Player[]    @relation("PlayerToStadium")
+  qrMappings       QRMapping[]
+  visits           Visit[]
 }
 
-model User {
-  id        String   @id
-  clerkId   String   @unique
-  email     String?
-  name      String?
-  imageUrl  String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime
-  Visit     Visit[]
+model Player {
+  id             String    @id @default(cuid())
+  name           String
+  sportId        String
+  sport          Sport     @relation(fields: [sportId], references: [id])
+  country        String
+  image          String?
+  achievements   Json?
+  bio            String?
+  careerTimeline Json?
+  stats          Json?
+  updatedAt      DateTime? @db.Timestamp(6)
+  stadiumsPlayed Stadium[] @relation("PlayerToStadium")
 }
 
-model Visit {
-  id        String   @id
-  userId    String
-  stadiumId String
-  createdAt DateTime @default(now())
-  Stadium   Stadium  @relation(fields: [stadiumId], references: [id])
-  User      User     @relation(fields: [userId], references: [id])
-
-  @@index([stadiumId])
-  @@index([userId])
-}
-
-model PlayerToStadium {
-  A       String
-  B       String
-  Player  Player  @relation(fields: [A], references: [id], onDelete: Cascade)
-  Stadium Stadium @relation(fields: [B], references: [id], onDelete: Cascade)
-
-  @@id([A, B], map: "_PlayerToStadium_AB_pkey")
-  @@index([B], map: "_PlayerToStadium_B_index")
-  @@map("_PlayerToStadium")
-}
-
-model SportToStadium {
-  A       String
-  B       String
-  Sport   Sport   @relation(fields: [A], references: [id], onDelete: Cascade)
-  Stadium Stadium @relation(fields: [B], references: [id], onDelete: Cascade)
-
-  @@id([A, B], map: "_SportToStadium_AB_pkey")
-  @@index([B], map: "_SportToStadium_B_index")
-  @@map("_SportToStadium")
+model QRMapping {
+  id                    String   @id @default(cuid())
+  qrCode                String   @unique
+  stadiumId             String
+  stadium               Stadium  @relation(fields: [stadiumId], references: [id])
+  locationInsideStadium String?
+  appDeepLink           String?
+  scanUrl               String?
+  qrImageData           String?  @db.Text
+  qrImageUrl            String?
+  qrPayload             String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 }
