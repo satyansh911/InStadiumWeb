@@ -17,21 +17,25 @@ export const resolveVenueSpec = cache(async (stadiumId: string): Promise<VenueSp
   const curated = findCuratedSpec(stadiumId);
 
   let stadium: { id: string; name: string; city: string; capacity: number; sportsPlayed: { name: string }[] } | null = null;
-  try {
-    stadium = await prisma.stadium.findUnique({
+  const load = () =>
+    prisma.stadium.findUnique({
       where: { id: stadiumId },
       select: { id: true, name: true, city: true, capacity: true, sportsPlayed: { select: { name: true } } },
     });
+  try {
+    // One retry: a serverless database (e.g. Neon) can time out on the first connection while waking up
+    stadium = await load().catch(load);
   } catch (error) {
     // A curated venue can still be shown without the database
     if (!curated) throw error;
-    console.warn(`3D venue: database unavailable, using curated spec for ${stadiumId}`);
+    console.warn(`3D venue: database unavailable, using curated spec for ${stadiumId}:`, (error as Error).message);
   }
 
   const base = curated ?? (stadium ? findCuratedSpec(stadium.name) : null);
   if (base) {
     const capacity = stadium && stadium.capacity > 200 ? stadium.capacity : base.capacity;
-    return { ...base, id: stadium?.id ?? base.id, capacity };
+    // Keep the id from the URL: the database may use an alias such as "wankhede-stadium"
+    return { ...base, id: stadium?.id ?? stadiumId, capacity };
   }
   if (!stadium) return null;
 

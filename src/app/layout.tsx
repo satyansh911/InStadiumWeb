@@ -65,7 +65,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en-IN">
+    // Browser extensions add attributes to <html> before React loads; ignore those mismatches here only
+    <html lang="en-IN" suppressHydrationWarning>
       <body
         className={`${montserrat.variable} ${playfair.variable} antialiased`}
       >
