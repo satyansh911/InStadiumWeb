@@ -10,6 +10,7 @@ import type { FacilitySpec, FacilityType, Vec3 } from "@/lib/venue3d/types";
 import Bowl from "./Bowl";
 import CameraRig, { type CameraRigHandle } from "./CameraRig";
 import Field from "./Field";
+import LiveAction from "./players/LiveAction";
 import { Facilities, Floodlights, Gates, StandLabels } from "./Markers";
 
 function SeatPin({ seat }: { seat: LocatedSeat }) {
@@ -38,12 +39,16 @@ export interface SceneProps {
   layout: Layout;
   selected: LocatedSeat | null;
   routePoints: Vec3[] | null;
+  routeColor?: string;
   activeGateId?: string;
+  activeFacilityId?: string;
   crowd: GateCrowd[];
   showCrowd: boolean;
   facilities: FacilitySpec[];
   visibleFacilities: Set<FacilityType>;
   showLabels: boolean;
+  /** Simulated players on the field */
+  liveAction: boolean;
   /** Highlight the selected seat's block (off in seat view, where it fills the foreground) */
   highlightBlock: boolean;
   compact: boolean;
@@ -57,12 +62,15 @@ const Scene = forwardRef<CameraRigHandle, SceneProps>(function Scene(
     layout,
     selected,
     routePoints,
+    routeColor,
     activeGateId,
+    activeFacilityId,
     crowd,
     showCrowd,
     facilities,
     visibleFacilities,
     showLabels,
+    liveAction,
     highlightBlock,
     compact,
     walkerRef,
@@ -92,6 +100,7 @@ const Scene = forwardRef<CameraRigHandle, SceneProps>(function Scene(
       </mesh>
 
       <Field spec={layout.spec} />
+      {liveAction && <LiveAction spec={layout.spec} />}
       <Bowl
         layout={layout}
         highlightBlock={selected && highlightBlock ? selected.block.index : null}
@@ -100,11 +109,11 @@ const Scene = forwardRef<CameraRigHandle, SceneProps>(function Scene(
       />
       <Floodlights layout={layout} />
       <Gates layout={layout} crowd={crowd} showCrowd={showCrowd} activeGateId={activeGateId} compact={compact} />
-      <Facilities layout={layout} facilities={facilities} visible={visibleFacilities} />
+      <Facilities layout={layout} facilities={facilities} visible={visibleFacilities} activeId={activeFacilityId} />
       {showLabels && <StandLabels layout={layout} />}
 
       {routePoints && (
-        <Line points={routePoints} color="#f5c542" lineWidth={4} dashed dashSize={2.5} gapSize={1.2} depthTest={false} renderOrder={10} />
+        <Line points={routePoints} color={routeColor ?? "#f5c542"} lineWidth={4} dashed dashSize={2.5} gapSize={1.2} depthTest={false} renderOrder={10} />
       )}
       <mesh ref={walkerRef} visible={false}>
         <sphereGeometry args={[1.1, 20, 20]} />

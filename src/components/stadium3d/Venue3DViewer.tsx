@@ -21,13 +21,27 @@ import {
   Ticket,
   Users,
   X,
+  ChevronRight,
+  Pause,
+  Play,
 } from "lucide-react";
-import { angleGap, generateLayout, gatePosition, locateSeat, seatAt, type Layout, type LocatedSeat } from "@/lib/venue3d/geometry";
+import {
+  computeFacilityRoute,
+  facilityPosition,
+  generateLayout,
+  gatePosition,
+  locateSeat,
+  nearestFacilities,
+  seatAt,
+  type FacilityRoute,
+  type Layout,
+  type LocatedSeat,
+} from "@/lib/venue3d/geometry";
 import { simulateGates } from "@/lib/venue3d/crowd";
 import { planRoute } from "@/lib/venue3d/plan";
 import { buildTicketLink } from "@/lib/venue3d/ticket-link";
 import { facilitiesFor } from "@/lib/venue3d/venues";
-import type { FacilityType, SeatRef, Vec3, VenueSpec } from "@/lib/venue3d/types";
+import type { FacilitySpec, FacilityType, SeatRef, Vec3, VenueSpec } from "@/lib/venue3d/types";
 import Scene from "./scene/Scene";
 import type { CameraRigHandle } from "./scene/CameraRig";
 import { CROWD_COLORS, FACILITY_META } from "./scene/Markers";
@@ -132,6 +146,80 @@ function ActionButton({ onClick, icon: Icon, children, primary }: { onClick: () 
   );
 }
 
+function FacilityList({ routes, activeId, onPick }: { routes: FacilityRoute[]; activeId?: string; onPick: (r: FacilityRoute) => void }) {
+  return (
+    <ul className="space-y-1.5">
+      {routes.map((r) => {
+        const meta = FACILITY_META[r.facility.type];
+        const Icon = meta.icon;
+        const active = r.facility.id === activeId;
+        return (
+          <li key={r.facility.id}>
+            <button
+              type="button"
+              onClick={() => onPick(r)}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors ${active ? "bg-plum text-blush" : "bg-blush/70 hover:bg-white"}`}
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white" style={{ background: meta.color }}>
+                <Icon size={13} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className={`block truncate font-sans text-[12px] font-semibold ${active ? "text-blush" : "text-plum"}`}>{r.facility.label}</span>
+                <span className={`block font-sans text-[10px] ${active ? "text-blush/70" : "text-plum/50"}`}>
+                  {meta.label} · {Math.round(r.distance)} m · {Math.max(1, Math.round(r.walkMinutes))} min walk
+                </span>
+              </span>
+              <ChevronRight size={14} className={active ? "text-blush/70" : "text-plum/30"} />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function FacilityDirections({ route, onWalk, onClose }: { route: FacilityRoute; onWalk: () => void; onClose: () => void }) {
+  const meta = FACILITY_META[route.facility.type];
+  const Icon = meta.icon;
+  return (
+    <div className="space-y-3 rounded-2xl border border-rose/10 bg-white/70 p-4">
+      <div className="flex items-start gap-3">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white" style={{ background: meta.color }}>
+          <Icon size={15} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-sans text-[9px] font-bold uppercase tracking-[0.25em] text-plum/50">From your seat to</p>
+          <p className="text-lg leading-tight text-plum">{route.facility.label}</p>
+          <p className="font-sans text-[11px] text-plum/60">
+            {Math.round(route.distance)} m · about {Math.max(1, Math.round(route.walkMinutes))} min walk
+          </p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close directions" className="text-plum/40 hover:text-rose">
+          <X size={16} />
+        </button>
+      </div>
+      <ol className="space-y-2">
+        {route.steps.map((step, i) => (
+          <li key={i} className="flex gap-3 font-sans text-[12px] leading-snug text-plum/80">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: meta.color }}>
+              {i + 1}
+            </span>
+            {step}
+          </li>
+        ))}
+      </ol>
+      <div className="flex gap-2">
+        <ActionButton primary icon={Footprints} onClick={onWalk}>
+          Walk there
+        </ActionButton>
+        <ActionButton icon={Ticket} onClick={onClose}>
+          Back to seat
+        </ActionButton>
+      </div>
+    </div>
+  );
+}
+
 // ── Viewer ─────────────────────────────────────────────────────────────────
 
 export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, nextMatch }: Venue3DViewerProps) {
@@ -151,6 +239,8 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
   const [sheetOpen, setSheetOpen] = useState(!embed);
   const [qr, setQr] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(initialSeat != null && selectedIndex == null);
+  const [facilityTarget, setFacilityTarget] = useState<FacilitySpec | null>(null);
+  const [liveAction, setLiveAction] = useState(true);
 
   const crowd = useMemo(() => simulateGates(layout, minutes), [layout, minutes]);
   const plan = useMemo(
@@ -209,23 +299,48 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
     setMode("seat");
   }, []);
 
-  const walkRoute = useCallback(
-    (seat: LocatedSeat, points: Vec3[]) => {
-      const w = walker.current;
-      if (w) w.visible = true;
-      setMode("walk");
-      rig.current?.walk(points, {
-        onProgress: (p) => w?.position.set(p[0], p[1] + 1.2, p[2]),
-        onDone: () => goSeatView(seat),
-      });
+  const walkPath = useCallback((points: Vec3[], onDone: () => void) => {
+    const w = walker.current;
+    if (w) w.visible = true;
+    setMode("walk");
+    rig.current?.walk(points, {
+      onProgress: (p) => w?.position.set(p[0], p[1] + 1.2, p[2]),
+      onDone,
+    });
+  }, []);
+
+  const walkRoute = useCallback((seat: LocatedSeat, points: Vec3[]) => walkPath(points, () => goSeatView(seat)), [walkPath, goSeatView]);
+
+  /** Camera above the concourse looking at a facility */
+  const facilityPose = useCallback(
+    (f: FacilitySpec): [Vec3, Vec3] => {
+      const [x, , z] = facilityPosition(layout, f);
+      const len = Math.hypot(x, z) || 1;
+      // From above and outside the stand, so the concourse route is visible over the roofline
+      const back = Math.max(25, layout.radius * 0.35);
+      const up = layout.height + Math.max(20, layout.radius * 0.25);
+      return [[x + (x / len) * back, up, z + (z / len) * back], [x * 0.92, 1, z * 0.92]];
     },
-    [goSeatView]
+    [layout]
+  );
+
+  const showFacilityRoute = useCallback(
+    (f: FacilitySpec) => {
+      setFacilityTarget(f);
+      setVisibleFacilities((prev) => new Set(prev).add(f.type));
+      setSheetOpen(true);
+      rig.current?.flyTo(...facilityPose(f), { duration: 1.6 });
+      if (walker.current) walker.current.visible = false;
+      setMode("block");
+    },
+    [facilityPose]
   );
 
   const selectIndex = useCallback(
     (index: number) => {
       setSelectedIndex(index);
       setNotFound(false);
+      setFacilityTarget(null);
       setTab("seat");
       setSheetOpen(true);
       goBlock(seatAt(layout, index));
@@ -276,20 +391,30 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
     setQr(await QRCode.toDataURL(link, { margin: 1, width: 360, color: { dark: "#1B1717", light: "#EEEBDD" } }));
   };
 
-  // Nearest facilities to the selected seat, by distance around the concourse
-  const nearby = useMemo(() => {
-    if (!selected) return [];
-    const radius = (spec.field.a + spec.field.b) / 2 + layout.concourse;
-    const types: FacilityType[] = ["restroom", "food", "firstaid", "water"];
-    return types.flatMap((type) => {
-      const best = facilities
-        .filter((f) => f.type === type)
-        .map((f) => ({ f, metres: (angleGap(f.angle, selected.block.midDeg) * Math.PI * radius) / 180 }))
-        .sort((x, y) => x.metres - y.metres)[0];
-      return best ? [best] : [];
-    });
+  // Nearest facility of each type to the selected seat, by walking distance
+  const nearby = useMemo(
+    () => (selected ? nearestFacilities(layout, selected.ref, facilities, { stepFree }).sort((a, b) => a.distance - b.distance) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIndex, facilities, layout, spec]);
+    [selectedIndex, facilities, layout, stepFree]
+  );
+  const facilityRoute = useMemo(
+    () => (selected && facilityTarget ? computeFacilityRoute(layout, selected.ref, facilityTarget, { stepFree }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selectedIndex, facilityTarget, layout, stepFree]
+  );
+  const backToSeat = () => {
+    setFacilityTarget(null);
+    if (selected) goBlock(selected);
+  };
+  const walkToFacility = () => {
+    if (!facilityRoute) return;
+    const f = facilityRoute.facility;
+    walkPath(facilityRoute.points, () => {
+      if (walker.current) walker.current.visible = false;
+      rig.current?.flyTo(...facilityPose(f), { duration: 1.4 });
+      setMode("block");
+    });
+  };
 
   const standName = (id: string) => layout.stands.find((s) => s.id === id)?.name ?? id;
   const standColor = (id: string) => STAND_COLORS[layout.stands.findIndex((s) => s.id === id) % STAND_COLORS.length];
@@ -307,14 +432,19 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
           ref={rig}
           layout={layout}
           selected={selected}
-          routePoints={plan && (mode === "walk" || mode === "block" || mode === "seat") ? plan.route.points : null}
-          activeGateId={plan?.route.gate.id}
+          routePoints={
+            facilityRoute && mode !== "seat" ? facilityRoute.points : plan && (mode === "walk" || mode === "block") ? plan.route.points : null
+          }
+          routeColor={facilityRoute ? FACILITY_META[facilityRoute.facility.type].color : undefined}
+          activeGateId={facilityRoute ? undefined : plan?.route.gate.id}
+          activeFacilityId={facilityTarget?.id}
           crowd={crowd}
           showCrowd={showCrowd}
           facilities={facilities}
           visibleFacilities={visibleFacilities}
           showLabels={mode === "overview" || mode === "block"}
           highlightBlock={mode !== "seat"}
+          liveAction={liveAction}
           compact={embed}
           walkerRef={walker}
           onSeatClick={selectIndex}
@@ -345,6 +475,16 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
               Rows, blocks, seat numbers and gate positions are modelled to match the capacity ({spec.capacity.toLocaleString("en-IN")}) — they are not official seating data.
             </span>
           </span>
+          <button
+            type="button"
+            onClick={() => setLiveAction((on) => !on)}
+            title="Simulated players for a livelier view (not a real match)"
+            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 font-sans text-[10px] font-semibold uppercase tracking-wider shadow-lg ${
+              liveAction ? "bg-rose text-blush hover:bg-rose-soft" : "bg-blush/90 text-plum hover:bg-white"
+            }`}
+          >
+            {liveAction ? <Pause size={12} /> : <Play size={12} />} Match sim
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -462,7 +602,9 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
                 <p className="font-sans text-[11px] text-plum/50">Tip: zoom in and click any seat in the stadium.</p>
               </form>
 
-              {selected && plan && (
+              {facilityRoute && <FacilityDirections route={facilityRoute} onWalk={walkToFacility} onClose={backToSeat} />}
+
+              {selected && plan && !facilityRoute && (
                 <div className="space-y-4 rounded-2xl border border-rose/10 bg-white/60 p-4">
                   <div className="flex items-start gap-3">
                     <span className="mt-1 h-3 w-3 shrink-0 rounded-full" style={{ background: standColor(selected.ref.stand) }} />
@@ -524,21 +666,12 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
 
                   {nearby.length > 0 && (
                     <div className="border-t border-rose/10 pt-3">
-                      <p className="mb-2 font-sans text-[9px] font-bold uppercase tracking-[0.25em] text-plum/50">Closest to your block</p>
-                      <ul className="grid grid-cols-2 gap-2">
-                        {nearby.map(({ f, metres }) => {
-                          const meta = FACILITY_META[f.type];
-                          const Icon = meta.icon;
-                          return (
-                            <li key={f.id} className="flex items-center gap-2 font-sans text-[11px] text-plum/80">
-                              <span className="flex h-6 w-6 items-center justify-center rounded-full text-white" style={{ background: meta.color }}>
-                                <Icon size={12} />
-                              </span>
-                              {meta.label} · ~{Math.max(10, Math.round(metres / 10) * 10)} m
-                            </li>
-                          );
-                        })}
-                      </ul>
+                      <p className="mb-2 font-sans text-[9px] font-bold uppercase tracking-[0.25em] text-plum/50">Nearest to your seat · tap for directions</p>
+                      <FacilityList
+                        routes={nearby.filter((r) => ["restroom", "food", "firstaid", "water"].includes(r.facility.type))}
+                        activeId={facilityTarget?.id}
+                        onPick={(r) => showFacilityRoute(r.facility)}
+                      />
                     </div>
                   )}
 
@@ -651,6 +784,19 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
                   Hide all
                 </ActionButton>
               </div>
+              {facilityRoute && <FacilityDirections route={facilityRoute} onWalk={walkToFacility} onClose={backToSeat} />}
+              {selected ? (
+                <div>
+                  <p className="mb-2 font-sans text-[9px] font-bold uppercase tracking-[0.25em] text-plum/50">
+                    From your seat · {standName(selected.ref.stand)}, Row {selected.ref.row}
+                  </p>
+                  <FacilityList routes={nearby} activeId={facilityTarget?.id} onPick={(r) => showFacilityRoute(r.facility)} />
+                </div>
+              ) : (
+                <p className="rounded-xl bg-white/60 p-3 font-sans text-[11px] leading-relaxed text-plum/60">
+                  Pick your seat in the <b>My seat</b> tab to get walking directions from your seat to the nearest food court, restroom, first aid and more.
+                </p>
+              )}
               <p className="font-sans text-[10px] leading-relaxed text-plum/40">Facility locations are indicative and spaced around the concourse.</p>
             </div>
           )}

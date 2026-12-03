@@ -507,6 +507,9 @@ A venue is a short spec (`src/lib/venue3d/venues.ts`): bowl shape, field size, s
 - Routes go gate → concourse → tunnel or stairway → aisle → seat, with turn-by-turn text.
 - `src/lib/venue3d/crowd.ts` simulates gate queues (logistic arrival curve, turnstile throughput), and `plan.ts` picks the gate with the lowest walking + queueing time.
 
+- Facility routes go the other way: seat → nearer aisle → tunnel or stairs → concourse → food court, restroom, first aid, etc. (parking continues out through the nearest gate). Facilities are ranked by real walking distance from the seat.
+- A **match simulation** (`src/components/stadium3d/scene/players/`) puts animated players on the field for each sport: bowler, batsmen and fielders in cricket; two 11-a-side teams passing and shooting in football and hockey; raids and tackles in kabaddi; rallies in badminton and tennis. It is decoration only and can be switched off with "Match sim".
+
 13 venues across all six sports have curated specs (stand names, arrangement). Any other stadium gets a generated layout from its sport and capacity. Layouts, gates and facilities are estimates and are labelled as such in the UI; queue times are simulated.
 
 ```mermaid
@@ -537,6 +540,7 @@ flowchart LR
 | GET | `/api/stadiums/:id/layout` | Stands → levels → blocks → seats per row, gates, facilities |
 | GET | `/api/stadiums/:id/directions?stand&level&block&row&seat[&stepFree=1&minutesToStart=45]` | Best gate, walking distance, queue, step-by-step directions |
 | GET | `/api/stadiums/:id/crowd?minutesToStart=45` | Simulated queue at every gate |
+| GET | `/api/stadiums/:id/facility-route?stand&level&block&row&seat[&type=restroom\|food\|firstaid\|water\|merch\|atm\|parking][&facility=<id>]` | Walking directions from a seat to the nearest facility of a type, a specific facility, or (no filter) the nearest of every type |
 | GET / POST | `/api/tickets` | Signed-in user's ticket wallet (Clerk bearer token) |
 | GET / DELETE | `/api/tickets/:id` | One ticket |
 | POST | `/api/inquiries` | Stadium inquiry form (moved from the old Express backend) |

@@ -14,7 +14,7 @@
  * This module is pure (no DOM, no three.js) so it runs on the server for the
  * mobile API as well as in the browser viewer.
  */
-import type { GateSpec, SeatRef, StandSpec, TierSpec, Vec3, VenueSpec } from "./types";
+import type { FacilitySpec, GateSpec, SeatRef, StandSpec, TierSpec, Vec3, VenueSpec } from "./types";
 
 export const SEAT_WIDTH = 0.55;
 const AISLE_WIDTH = 1.4;
@@ -401,16 +401,21 @@ function pathLength(points: Vec3[]) {
   return sum;
 }
 
-/**
- * Walking route from a gate to a seat: outside the gate → concourse → around
- * the concourse to the block's aisle → tunnel (lower tier) or stairs/lift
- * (upper tiers) → along the aisle to the row → along the row to the seat.
- */
-export function computeRoute(
-  layout: Layout,
-  ref: SeatRef,
-  options: { stepFree?: boolean; gateId?: string } = {}
-): RouteResult | null {
+/** Path between the concourse and a seat, shared by gate and facility routes */
+interface SeatAccess {
+  stand: StandGeom;
+  tier: TierGeom;
+  block: BlockGeom;
+  aisleDeg: number;
+  fromEnd: boolean;
+  seatsInRow: number;
+  isLower: boolean;
+  entryRow: number;
+  /** From the concourse (at the aisle) to the seat */
+  points: Vec3[];
+}
+
+function seatAccess(layout: Layout, ref: SeatRef): SeatAccess | null {
   const seat = locateSeat(layout, ref);
   if (!seat) return null;
   const { spec, n } = layout;
@@ -418,29 +423,16 @@ export function computeRoute(
   const tier = layout.tiers.find((t) => t.level === ref.level)!;
   const block = seat.block;
   const seatsInRow = block.rows[ref.row - 1];
-  // Enter from whichever aisle is nearer the seat
+  // Use whichever aisle is nearer the seat
   const fromEnd = ref.seat > seatsInRow / 2;
   const aisleDeg = fromEnd ? block.endAisleDeg : block.aisleDeg;
-  const gate =
-    (options.gateId && spec.gates.find((g) => g.id === options.gateId)) ||
-    nearestGate(layout, aisleDeg, options.stepFree);
-
   const at = (d: number, deg: number, y: number) => to3(boundaryPoint(spec, n, d, deg), y);
-  const points: Vec3[] = [at(layout.outer + 14, gate.angle, 0), at(layout.concourse, gate.angle, 0)];
-
-  // Around the concourse, shorter direction
-  const delta = ((((aisleDeg - gate.angle) % 360) + 540) % 360) - 180;
-  const steps = Math.max(1, Math.ceil(Math.abs(delta) / 3));
-  for (let i = 1; i <= steps; i++) points.push(at(layout.concourse, gate.angle + (delta * i) / steps, 0));
-  const concourseLength = pathLength(points.slice(1));
-  // Facing the field from outside, counter-clockwise is to the right
-  const turn = delta > 0 ? "right" : "left";
-
   const rowY = (r: number) => tier.base + (r - 1) * tier.rise + 0.3;
   const rowD = (r: number) => tier.start + (r - 1) * tier.depth;
   const isLower = tier.level === layout.tiers[0].level;
-  let entryRow: number;
 
+  const points: Vec3[] = [at(layout.concourse, aisleDeg, 0)];
+  let entryRow: number;
   if (isLower) {
     entryRow = Math.max(1, Math.ceil(tier.rows / 2));
     const back = tier.start + tier.rows * tier.depth;
@@ -459,11 +451,47 @@ export function computeRoute(
   const row = sampleRow(spec, n, stand.from, stand.to, rowD(ref.row));
   const aisleLen = (fromEnd ? block.fracEnd : block.fracStart) * row.length;
   const seatLen = seatStartLength(row.length, block, seatsInRow) + (ref.seat - 1) * SEAT_WIDTH;
-  const rowSteps = Math.max(2, Math.ceil((seatLen - aisleLen) / 4));
+  const rowSteps = Math.max(2, Math.ceil(Math.abs(seatLen - aisleLen) / 4));
   for (let i = 1; i <= rowSteps; i++) {
     const p = row.at(aisleLen + ((seatLen - aisleLen) * i) / rowSteps);
     points.push([p.x, rowY(ref.row), -p.y]);
   }
+  return { stand, tier, block, aisleDeg, fromEnd, seatsInRow, isLower, entryRow, points };
+}
+
+/** Points around the concourse ring from one angle to another, the short way */
+function concourseArc(layout: Layout, d: number, fromDeg: number, toDeg: number) {
+  const delta = ((((toDeg - fromDeg) % 360) + 540) % 360) - 180;
+  const steps = Math.max(1, Math.ceil(Math.abs(delta) / 3));
+  const points: Vec3[] = [];
+  for (let i = 1; i <= steps; i++) points.push(to3(boundaryPoint(layout.spec, layout.n, d, fromDeg + (delta * i) / steps), 0));
+  return { points, delta };
+}
+
+/**
+ * Walking route from a gate to a seat: outside the gate → concourse → around
+ * the concourse to the block's aisle → tunnel (lower tier) or stairs/lift
+ * (upper tiers) → along the aisle to the row → along the row to the seat.
+ */
+export function computeRoute(
+  layout: Layout,
+  ref: SeatRef,
+  options: { stepFree?: boolean; gateId?: string } = {}
+): RouteResult | null {
+  const access = seatAccess(layout, ref);
+  if (!access) return null;
+  const { spec, n } = layout;
+  const { stand, tier, block, aisleDeg, fromEnd, seatsInRow, isLower, entryRow } = access;
+  const gate =
+    (options.gateId && spec.gates.find((g) => g.id === options.gateId)) ||
+    nearestGate(layout, aisleDeg, options.stepFree);
+
+  const at = (d: number, deg: number, y: number) => to3(boundaryPoint(spec, n, d, deg), y);
+  const arc = concourseArc(layout, layout.concourse, gate.angle, aisleDeg);
+  const points: Vec3[] = [at(layout.outer + 14, gate.angle, 0), at(layout.concourse, gate.angle, 0), ...arc.points, ...access.points.slice(1)];
+  const concourseLength = pathLength([at(layout.concourse, gate.angle, 0), ...arc.points]);
+  // Facing the field from outside, counter-clockwise is to the right
+  const turn = arc.delta > 0 ? "right" : "left";
 
   const distance = pathLength(points);
   const text: string[] = [`Enter through ${gate.name}${gate.accessible ? " (step-free entry)" : ""}.`];
@@ -482,4 +510,76 @@ export function computeRoute(
   );
 
   return { gate, points, distance, walkMinutes: distance / WALK_SPEED / 60, steps: text };
+}
+
+export interface FacilityRoute {
+  facility: FacilitySpec;
+  points: Vec3[];
+  distance: number;
+  walkMinutes: number;
+  steps: string[];
+}
+
+/** Where a facility sits: on the concourse ring, or outside the gates (parking) */
+export function facilityPosition(layout: Layout, f: FacilitySpec): Vec3 {
+  const d = f.zone === "outside" ? layout.outer + 28 : layout.concourse;
+  return to3(boundaryPoint(layout.spec, layout.n, d, f.angle), 0);
+}
+
+/**
+ * Walking route from a seat to a facility: along the row to the nearer aisle
+ * → tunnel or stairs down to the concourse → around the concourse → facility
+ * (parking continues out through the nearest gate).
+ */
+export function computeFacilityRoute(layout: Layout, ref: SeatRef, facility: FacilitySpec, options: { stepFree?: boolean } = {}): FacilityRoute | null {
+  const access = seatAccess(layout, ref);
+  if (!access) return null;
+  const { tier, isLower, entryRow, aisleDeg } = access;
+  const points: Vec3[] = [...access.points].reverse();
+
+  let targetDeg = facility.angle;
+  let gateName: string | null = null;
+  if (facility.zone === "outside") {
+    const gate = nearestGate(layout, facility.angle, options.stepFree);
+    targetDeg = gate.angle;
+    gateName = gate.name;
+  }
+  const arc = concourseArc(layout, layout.concourse, aisleDeg, targetDeg);
+  points.push(...arc.points);
+  const arcLength = pathLength([access.points[0], ...arc.points]);
+  if (facility.zone === "outside") {
+    points.push(to3(boundaryPoint(layout.spec, layout.n, layout.outer + 14, targetDeg), 0));
+    points.push(facilityPosition(layout, facility));
+  }
+
+  const distance = pathLength(points);
+  const text: string[] = [];
+  if (ref.row !== entryRow) text.push(`Walk to the end of Row ${ref.row} and go ${ref.row > entryRow ? "down" : "up"} the aisle.`);
+  else text.push(`Walk to the end of Row ${ref.row}, to the aisle.`);
+  if (isLower) text.push(`Take the tunnel out to the concourse.`);
+  else if (options.stepFree) text.push(`Take the lift from Level ${tier.level} down to the concourse.`);
+  else text.push(`Take the stairs from Level ${tier.level} down to the concourse.`);
+  // Facing away from the field on the concourse, counter-clockwise is to the left
+  const turn = arc.delta > 0 ? "left" : "right";
+  if (facility.zone === "outside") {
+    text.push(`Turn ${turn} and walk about ${Math.round(arcLength / 10) * 10} m to ${gateName}.`);
+    text.push(`Go out through ${gateName}; ${facility.label} is just outside.`);
+  } else if (arcLength < 15) {
+    text.push(`${facility.label} is right there on the concourse.`);
+  } else {
+    text.push(`Turn ${turn} and walk about ${Math.round(arcLength / 10) * 10} m along the concourse to ${facility.label}.`);
+  }
+  return { facility, points, distance, walkMinutes: distance / WALK_SPEED / 60, steps: text };
+}
+
+/** The closest facility of each type to a seat, by walking distance */
+export function nearestFacilities(layout: Layout, ref: SeatRef, facilities: FacilitySpec[], options: { stepFree?: boolean } = {}) {
+  const best = new Map<string, FacilityRoute>();
+  for (const f of facilities) {
+    const route = computeFacilityRoute(layout, ref, f, options);
+    if (!route) return [];
+    const current = best.get(f.type);
+    if (!current || route.distance < current.distance) best.set(f.type, route);
+  }
+  return [...best.values()];
 }

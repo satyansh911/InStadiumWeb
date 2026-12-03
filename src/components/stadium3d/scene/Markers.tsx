@@ -2,7 +2,7 @@
 
 import { Html } from "@react-three/drei";
 import { BriefcaseMedical, Banknote, Droplet, ShoppingBag, SquareParking, Toilet, Utensils, type LucideIcon } from "lucide-react";
-import { boundaryPoint, gatePosition, standLabelPosition, to3, type Layout } from "@/lib/venue3d/geometry";
+import { boundaryPoint, facilityPosition, gatePosition, standLabelPosition, to3, type Layout } from "@/lib/venue3d/geometry";
 import type { CrowdLevel, GateCrowd } from "@/lib/venue3d/crowd";
 import type { FacilitySpec, FacilityType } from "@/lib/venue3d/types";
 
@@ -77,23 +77,38 @@ export function Gates({
   );
 }
 
-export function Facilities({ layout, facilities, visible }: { layout: Layout; facilities: FacilitySpec[]; visible: Set<FacilityType> }) {
-  const shown = facilities.filter((f) => visible.has(f.type));
+export function Facilities({
+  layout,
+  facilities,
+  visible,
+  activeId,
+}: {
+  layout: Layout;
+  facilities: FacilitySpec[];
+  visible: Set<FacilityType>;
+  activeId?: string;
+}) {
+  const shown = facilities.filter((f) => visible.has(f.type) || f.id === activeId);
   return (
     <group>
       {shown.map((f) => {
-        const d = f.zone === "outside" ? layout.outer + 28 : layout.concourse;
-        const position = to3(boundaryPoint(layout.spec, layout.n, d, f.angle), f.zone === "outside" ? 1 : 2.2);
+        const [x, , z] = facilityPosition(layout, f);
         const meta = FACILITY_META[f.type];
         const Icon = meta.icon;
+        const active = f.id === activeId;
         return (
-          <Html key={f.id} position={position} center zIndexRange={[10, 0]}>
-            <div
-              title={f.label}
-              className="pointer-events-none flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-white shadow-lg"
-              style={{ background: meta.color }}
-            >
-              <Icon size={14} />
+          <Html key={f.id} position={[x, f.zone === "outside" ? 1 : 2.2, z]} center zIndexRange={[active ? 15 : 10, 0]}>
+            <div className="pointer-events-none flex flex-col items-center gap-1">
+              <div
+                title={f.label}
+                className={`flex items-center justify-center rounded-full border-2 border-white text-white shadow-lg ${active ? "h-10 w-10 animate-pulse" : "h-7 w-7"}`}
+                style={{ background: meta.color }}
+              >
+                <Icon size={active ? 18 : 14} />
+              </div>
+              {active && (
+                <span className="whitespace-nowrap rounded-full bg-plum px-2 py-0.5 font-sans text-[10px] font-bold text-blush shadow">{f.label}</span>
+              )}
             </div>
           </Html>
         );
