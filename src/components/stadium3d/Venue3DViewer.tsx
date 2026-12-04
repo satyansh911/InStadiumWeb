@@ -492,7 +492,11 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
 
       {/* Top bar */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-3 p-4">
-        <div className="pointer-events-auto flex min-w-0 items-center gap-3 rounded-2xl bg-blush/90 px-4 py-2.5 shadow-xl backdrop-blur">
+        <div
+          className={`pointer-events-auto min-w-0 flex-1 items-center gap-3 rounded-2xl bg-blush/90 px-4 py-2.5 shadow-xl backdrop-blur sm:flex-none ${
+            embed ? "hidden sm:flex" : "flex"
+          }`}
+        >
           {!embed && (
             <Link href={`/stadium/${spec.id}`} aria-label="Back to stadium" className="text-plum/60 hover:text-rose">
               <ArrowLeft size={18} />
@@ -500,12 +504,12 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
           )}
           <div className="min-w-0">
             <p className="truncate text-lg leading-tight text-plum">{spec.name}</p>
-            <p className="font-sans text-[9px] font-bold uppercase tracking-[0.25em] text-rose">
+            <p className="hidden font-sans text-[9px] font-bold uppercase tracking-[0.25em] text-rose sm:block">
               {SPORT_LABEL[spec.sport]} · {spec.city} · 3D venue guide
             </p>
           </div>
         </div>
-        <div className="pointer-events-auto flex flex-col items-end gap-2">
+        <div className="pointer-events-auto ml-auto flex shrink-0 flex-col items-end gap-2">
           <div className="flex flex-wrap items-center justify-end gap-2">
             {story && (
               <>
@@ -567,7 +571,7 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
           </div>
 
           {guide && guide.rulebook.length > 0 && (
-            <div className="w-72">
+            <div className="relative w-44 sm:w-72">
               <button
                 type="button"
                 onClick={() => setRulebookOpen((o) => !o)}
@@ -581,7 +585,11 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
                 </span>
                 <ChevronDown size={14} className={`transition-transform duration-300 ${rulebookOpen ? "rotate-180" : ""}`} />
               </button>
-              <div className={`grid transition-all duration-500 ease-out ${rulebookOpen ? "mt-2 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+              <div
+                className={`absolute right-0 top-full grid w-72 max-w-[calc(100vw-2rem)] transition-all duration-500 ease-out ${
+                  rulebookOpen ? "mt-2 grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0"
+                }`}
+              >
                 <div className="overflow-hidden">
                   <ul className="space-y-1 rounded-2xl bg-blush/95 p-2 shadow-2xl backdrop-blur">
                     {guide.rulebook.map((rule, i) => {
