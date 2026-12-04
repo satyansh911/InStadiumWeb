@@ -11,6 +11,8 @@ import Bowl from "./Bowl";
 import CameraRig, { type CameraRigHandle } from "./CameraRig";
 import Field from "./Field";
 import LiveAction from "./players/LiveAction";
+import RuleDemoView from "./rules/RuleDemoView";
+import type { RuleDemo } from "./rules/demos";
 import { Facilities, Floodlights, Gates, StandLabels } from "./Markers";
 
 function SeatPin({ seat }: { seat: LocatedSeat }) {
@@ -49,6 +51,9 @@ export interface SceneProps {
   showLabels: boolean;
   /** Simulated players on the field */
   liveAction: boolean;
+  /** A rule demonstration replaces the match simulation while it plays */
+  ruleDemo: { demo: RuleDemo; key: string } | null;
+  onRuleTick: (t: number) => void;
   /** Highlight the selected seat's block (off in seat view, where it fills the foreground) */
   highlightBlock: boolean;
   compact: boolean;
@@ -71,6 +76,8 @@ const Scene = forwardRef<CameraRigHandle, SceneProps>(function Scene(
     visibleFacilities,
     showLabels,
     liveAction,
+    ruleDemo,
+    onRuleTick,
     highlightBlock,
     compact,
     walkerRef,
@@ -100,7 +107,11 @@ const Scene = forwardRef<CameraRigHandle, SceneProps>(function Scene(
       </mesh>
 
       <Field spec={layout.spec} />
-      {liveAction && <LiveAction spec={layout.spec} />}
+      {ruleDemo ? (
+        <RuleDemoView key={ruleDemo.key} demo={ruleDemo.demo} onTick={onRuleTick} />
+      ) : (
+        liveAction && <LiveAction spec={layout.spec} />
+      )}
       <Bowl
         layout={layout}
         highlightBlock={selected && highlightBlock ? selected.block.index : null}

@@ -24,7 +24,16 @@ import {
   ChevronRight,
   Pause,
   Play,
+  BookOpen,
+  Sparkles,
+  History,
+  Crown,
 } from "lucide-react";
+import { SPORT_GUIDES } from "@/lib/sports-data";
+import { SPORT_STORIES } from "@/lib/sport-stories";
+import { ruleDemos } from "./scene/rules/demos";
+import WhyModal from "./panels/WhyModal";
+import StoryModal from "./panels/StoryModal";
 import {
   computeFacilityRoute,
   facilityPosition,
@@ -91,15 +100,17 @@ function seatPose(seat: LocatedSeat): [Vec3, Vec3] {
  * On desktop the panel covers the left 400px, so shift the projection centre
  * right by half of that to keep the stadium centred in the visible area.
  */
-function PanelOffset() {
+function PanelOffset({ rightPanel }: { rightPanel: boolean }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const size = useThree((s) => s.size);
   useEffect(() => {
-    if (size.width >= 768) camera.setViewOffset(size.width, size.height, -200, 0, size.width, size.height);
+    // Left panel ~400px; the rule card on the right ~440px when open
+    const shift = -200 + (rightPanel ? 220 : 0);
+    if (size.width >= 768 && shift !== 0) camera.setViewOffset(size.width, size.height, shift, 0, size.width, size.height);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     return () => camera.clearViewOffset();
-  }, [camera, size]);
+  }, [camera, size, rightPanel]);
   return null;
 }
 
@@ -241,6 +252,16 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
   const [notFound, setNotFound] = useState(initialSeat != null && selectedIndex == null);
   const [facilityTarget, setFacilityTarget] = useState<FacilitySpec | null>(null);
   const [liveAction, setLiveAction] = useState(true);
+  const [modal, setModal] = useState<"why" | "history" | "legends" | null>(null);
+  const [rulebookOpen, setRulebookOpen] = useState(false);
+  const [activeRule, setActiveRule] = useState<string | null>(null);
+  const [ruleRun, setRuleRun] = useState(0);
+  const [ruleTime, setRuleTime] = useState(0);
+  const guide = SPORT_GUIDES[spec.sport];
+  const story = SPORT_STORIES[spec.sport];
+  const demos = useMemo(() => ruleDemos(spec), [spec]);
+  const activeDemo = activeRule ? demos[activeRule] ?? null : null;
+  const activeRuleText = guide?.rulebook.find((r) => r.title === activeRule)?.content;
 
   const crowd = useMemo(() => simulateGates(layout, minutes), [layout, minutes]);
   const plan = useMemo(
@@ -416,6 +437,22 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
     });
   };
 
+  const playRule = (title: string) => {
+    const demo = demos[title];
+    setActiveRule(title);
+    setRuleRun((r) => r + 1);
+    setRuleTime(0);
+    setRulebookOpen(false);
+    if (walker.current) walker.current.visible = false;
+    if (demo) rig.current?.flyTo(demo.camera.position, demo.camera.target, { duration: 1.6 });
+    setMode("overview");
+  };
+  const closeRule = () => {
+    setActiveRule(null);
+    goOverview();
+  };
+  const onRuleTick = useCallback((t: number) => setRuleTime(t), []);
+
   const standName = (id: string) => layout.stands.find((s) => s.id === id)?.name ?? id;
   const standColor = (id: string) => STAND_COLORS[layout.stands.findIndex((s) => s.id === id) % STAND_COLORS.length];
   const sortedCrowd = [...crowd].sort((a, b) => a.waitMinutes - b.waitMinutes);
@@ -427,7 +464,7 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
         camera={{ position: [0, layout.radius * 2.2, layout.radius * 2.6], fov: 45, near: 0.5, far: layout.radius * 14 }}
         gl={{ antialias: true }}
       >
-        <PanelOffset />
+        <PanelOffset rightPanel={!!activeDemo} />
         <Scene
           ref={rig}
           layout={layout}
@@ -445,6 +482,8 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
           showLabels={mode === "overview" || mode === "block"}
           highlightBlock={mode !== "seat"}
           liveAction={liveAction}
+          ruleDemo={activeDemo ? { demo: activeDemo, key: `${activeRule}-${ruleRun}` } : null}
+          onRuleTick={onRuleTick}
           compact={embed}
           walkerRef={walker}
           onSeatClick={selectIndex}
@@ -467,34 +506,111 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
             </p>
           </div>
         </div>
-        <div className="pointer-events-auto flex items-center gap-2">
-          <span className="group relative hidden items-center gap-1.5 rounded-full bg-blush/90 px-3 py-1.5 font-sans text-[10px] font-semibold text-plum shadow-lg sm:inline-flex">
-            <Info size={12} className="text-rose" /> Estimated layout
-            <span className="pointer-events-none absolute right-0 top-full mt-2 w-72 rounded-xl bg-plum p-3 text-[11px] font-normal leading-relaxed text-blush opacity-0 shadow-xl transition-opacity group-hover:opacity-100">
-              {spec.source === "curated" ? "Stand names come from public sources. " : "This layout is generated from the stadium's sport and capacity. "}
-              Rows, blocks, seat numbers and gate positions are modelled to match the capacity ({spec.capacity.toLocaleString("en-IN")}) — they are not official seating data.
+        <div className="pointer-events-auto flex flex-col items-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {story && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setModal("why")}
+                  title={`Why ${SPORT_LABEL[spec.sport]}?`}
+                  className="flex items-center gap-1.5 rounded-full bg-blush/90 px-3 py-1.5 font-sans text-[10px] font-semibold uppercase tracking-wider text-plum shadow-lg hover:bg-white"
+                >
+                  <Sparkles size={12} className="text-rose" /> <span className="hidden sm:inline">Why {SPORT_LABEL[spec.sport]}?</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModal("history")}
+                  title="History"
+                  className="flex items-center gap-1.5 rounded-full bg-blush/90 px-3 py-1.5 font-sans text-[10px] font-semibold uppercase tracking-wider text-plum shadow-lg hover:bg-white"
+                >
+                  <History size={12} className="text-rose" /> <span className="hidden sm:inline">History</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModal("legends")}
+                  title="Legends"
+                  className="flex items-center gap-1.5 rounded-full bg-blush/90 px-3 py-1.5 font-sans text-[10px] font-semibold uppercase tracking-wider text-plum shadow-lg hover:bg-white"
+                >
+                  <Crown size={12} className="text-rose" /> <span className="hidden sm:inline">Legends</span>
+                </button>
+              </>
+            )}
+            <span className="group relative hidden items-center gap-1.5 rounded-full bg-blush/90 px-3 py-1.5 font-sans text-[10px] font-semibold text-plum shadow-lg lg:inline-flex">
+              <Info size={12} className="text-rose" /> Estimated layout
+              <span className="pointer-events-none absolute right-0 top-full mt-2 w-72 rounded-xl bg-plum p-3 text-[11px] font-normal leading-relaxed text-blush opacity-0 shadow-xl transition-opacity group-hover:opacity-100">
+                {spec.source === "curated" ? "Stand names come from public sources. " : "This layout is generated from the stadium's sport and capacity. "}
+                Rows, blocks, seat numbers and gate positions are modelled to match the capacity ({spec.capacity.toLocaleString("en-IN")}) — they are not official seating data.
+              </span>
             </span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setLiveAction((on) => !on)}
-            title="Simulated players for a livelier view (not a real match)"
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 font-sans text-[10px] font-semibold uppercase tracking-wider shadow-lg ${
-              liveAction ? "bg-rose text-blush hover:bg-rose-soft" : "bg-blush/90 text-plum hover:bg-white"
-            }`}
-          >
-            {liveAction ? <Pause size={12} /> : <Play size={12} />} Match sim
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              rig.current?.stop();
-              goOverview();
-            }}
-            className="flex items-center gap-1.5 rounded-full bg-plum px-3 py-1.5 font-sans text-[10px] font-semibold uppercase tracking-wider text-blush shadow-lg hover:bg-rose"
-          >
-            <RotateCcw size={12} /> Overview
-          </button>
+            <button
+              type="button"
+              onClick={() => setLiveAction((on) => !on)}
+              title="Simulated players for a livelier view (not a real match)"
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 font-sans text-[10px] font-semibold uppercase tracking-wider shadow-lg ${
+                liveAction ? "bg-rose text-blush hover:bg-rose-soft" : "bg-blush/90 text-plum hover:bg-white"
+              }`}
+            >
+              {liveAction ? <Pause size={12} /> : <Play size={12} />} <span className="hidden sm:inline">Match sim</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                rig.current?.stop();
+                setActiveRule(null);
+                goOverview();
+              }}
+              title="Overview"
+              className="flex items-center gap-1.5 rounded-full bg-plum px-3 py-1.5 font-sans text-[10px] font-semibold uppercase tracking-wider text-blush shadow-lg hover:bg-rose"
+            >
+              <RotateCcw size={12} /> <span className="hidden sm:inline">Overview</span>
+            </button>
+          </div>
+
+          {guide && guide.rulebook.length > 0 && (
+            <div className="w-64">
+              <button
+                type="button"
+                onClick={() => setRulebookOpen((o) => !o)}
+                aria-expanded={rulebookOpen}
+                className={`flex w-full items-center justify-between gap-2 rounded-full px-4 py-2 font-sans text-[10px] font-bold uppercase tracking-[0.2em] shadow-lg transition-colors ${
+                  rulebookOpen || activeRule ? "bg-plum text-blush" : "bg-blush/90 text-plum hover:bg-white"
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <BookOpen size={13} className={rulebookOpen || activeRule ? "text-peach" : "text-rose"} /> Rulebook
+                </span>
+                <ChevronDown size={14} className={`transition-transform duration-300 ${rulebookOpen ? "rotate-180" : ""}`} />
+              </button>
+              <div className={`grid transition-all duration-500 ease-out ${rulebookOpen ? "mt-2 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+                <div className="overflow-hidden">
+                  <ul className="space-y-1 rounded-2xl bg-blush/95 p-2 shadow-2xl backdrop-blur">
+                    {guide.rulebook.map((rule, i) => (
+                      <li key={rule.title}>
+                        <button
+                          type="button"
+                          onClick={() => playRule(rule.title)}
+                          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                            activeRule === rule.title ? "bg-plum text-blush" : "text-plum hover:bg-white"
+                          }`}
+                        >
+                          <span
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-sans text-[10px] font-bold ${
+                              activeRule === rule.title ? "bg-rose text-blush" : "bg-rose/10 text-rose"
+                            }`}
+                          >
+                            {i + 1}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate font-sans text-xs font-semibold">{rule.title}</span>
+                          <Play size={12} className="shrink-0 opacity-50" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -807,6 +923,66 @@ export default function Venue3DViewer({ spec, initialSeat, embed, autoplay, next
           {layout.tiers.length > 1 ? "s" : ""} · capacity {spec.capacity.toLocaleString("en-IN")}
         </footer>
       </aside>
+
+      {activeRule && activeDemo && (
+        <div className="absolute inset-x-4 top-28 z-30 max-h-[45%] overflow-y-auto rounded-3xl bg-blush/95 p-5 shadow-2xl backdrop-blur animate-[fadeUp_0.4s_ease-out] md:inset-x-auto md:bottom-4 md:right-4 md:top-auto md:max-h-[60%] md:w-[420px]">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-sans text-[9px] font-bold uppercase tracking-[0.3em] text-rose">Rulebook · {SPORT_LABEL[spec.sport]}</p>
+              <p className="mt-1 text-2xl leading-tight text-plum">{activeRule}</p>
+            </div>
+            <button type="button" onClick={closeRule} aria-label="Close rule" className="rounded-full p-1 text-plum/40 hover:text-rose">
+              <X size={18} />
+            </button>
+          </div>
+          {activeRuleText && <p className="mt-2 font-sans text-xs leading-relaxed text-plum/70">{activeRuleText}</p>}
+          <div className="mt-4 h-1 overflow-hidden rounded-full bg-plum/10">
+            <div className="h-full rounded-full bg-rose transition-[width] duration-100" style={{ width: `${Math.min(100, (ruleTime / activeDemo.duration) * 100)}%` }} />
+          </div>
+          <ol className="mt-4 space-y-2">
+            {activeDemo.captions.map((c, i) => {
+              const next = activeDemo.captions[i + 1]?.at ?? Infinity;
+              const current = ruleTime >= c.at && ruleTime < next;
+              const done = ruleTime >= next;
+              return (
+                <li key={i} className={`flex gap-3 rounded-xl p-2 transition-all duration-300 ${current ? "bg-white shadow" : ""}`}>
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-sans text-[10px] font-bold ${
+                      current || done ? "bg-rose text-blush" : "bg-plum/10 text-plum/50"
+                    }`}
+                  >
+                    {i + 1}
+                  </span>
+                  <span className={`font-sans text-[12px] leading-snug ${current ? "text-plum" : done ? "text-plum/60" : "text-plum/40"}`}>{c.text}</span>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-4 flex gap-2">
+            <ActionButton primary icon={RotateCcw} onClick={() => playRule(activeRule)}>
+              Replay
+            </ActionButton>
+            <ActionButton icon={BookOpen} onClick={() => setRulebookOpen(true)}>
+              Other rules
+            </ActionButton>
+          </div>
+          <p className="mt-3 font-sans text-[10px] text-plum/40">Animated demonstration on this venue&apos;s field.</p>
+        </div>
+      )}
+
+      {modal === "why" && story && guide && (
+        <WhyModal
+          sportId={spec.sport}
+          sportName={SPORT_LABEL[spec.sport]}
+          why={story.why}
+          tags={guide.tags}
+          videoUrl={guide.fullVideoGuide?.url}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {(modal === "history" || modal === "legends") && story && (
+        <StoryModal mode={modal} sportName={SPORT_LABEL[spec.sport]} history={story.history} legends={story.legends} onClose={() => setModal(null)} />
+      )}
 
       {qr && selected && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-plum/60 p-6 backdrop-blur-sm" onClick={() => setQr(null)}>

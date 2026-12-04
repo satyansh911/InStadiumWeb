@@ -299,3 +299,13 @@
 .scrollbar-hide::-webkit-scrollbar {
   display: none; /* Chrome, Safari and Opera */
 }
+
+/* 3D venue guide: story map captions and progress bars */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes grow {
+  from { width: 0%; }
+  to { width: 100%; }
+}

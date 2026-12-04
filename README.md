@@ -510,6 +510,11 @@ A venue is a short spec (`src/lib/venue3d/venues.ts`): bowl shape, field size, s
 - Facility routes go the other way: seat → nearer aisle → tunnel or stairs → concourse → food court, restroom, first aid, etc. (parking continues out through the nearest gate). Facilities are ranked by real walking distance from the seat.
 - A **match simulation** (`src/components/stadium3d/scene/players/`) puts animated players on the field for each sport: bowler, batsmen and fielders in cricket; two 11-a-side teams passing and shooting in football and hockey; raids and tackles in kabaddi; rallies in badminton and tennis. It is decoration only and can be switched off with "Match sim".
 
+- **Learn the sport** from the 3D view (top-right buttons):
+  - *Why {sport}?*: benefits, motivation and how to get started.
+  - *History* and *Legends*: an animated map (Leaflet) that flies from place to place, drawing the journey and showing each milestone. Content lives in `src/lib/sport-stories.ts`.
+  - *Rulebook*: pick a rule and a scripted demonstration plays on the venue's own field: players, ball, highlighted lines/zones/cards and step-by-step captions synced to the animation (`src/components/stadium3d/scene/rules/`).
+
 13 venues across all six sports have curated specs (stand names, arrangement). Any other stadium gets a generated layout from its sport and capacity. Layouts, gates and facilities are estimates and are labelled as such in the UI; queue times are simulated.
 
 ```mermaid
